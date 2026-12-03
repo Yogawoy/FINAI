@@ -1,0 +1,129 @@
+# ==============================================================================
+# Docker Compose: Arsitektur Cloud Multi-Tier FINAI
+# Tugas Akhir Cloud Computing (Pertemuan 02 - SI FT UTM)
+# 
+# Komponen:
+# 1. Database        : PostgreSQL 16 Container (VM Database)
+# 2. DB Migration    : Init container yang otomatis push schema & seed awal
+# 3. Application 1   : Back-end Container Instance 1 (Port 3001)
+# 4. Application 2   : Back-end Container Instance 2 (Port 3002)
+# 5. Load Balancer   : Nginx Reverse Proxy Round-Robin (Port 80)
+# ==============================================================================
+
+services:
+  # ----------------------------------------------------------------------------
+  # 1. Database Layer (PostgreSQL 16)
+  # ----------------------------------------------------------------------------
+  database:
+    image: postgres:16-alpine
+    container_name: finai-database
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: finai
+      POSTGRES_PASSWORD: finaisecretpassword
+      POSTGRES_DB: finai
+    ports:
+      - "5432:5432"
+    volumes:
+      - finai_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U finai -d finai"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - finai_network
+
+  # ----------------------------------------------------------------------------
+  # 2. Database Migration & Seed Initializer (Sekali Jalan Saat Startup)
+  # ----------------------------------------------------------------------------
+  db-migration:
+    build:
+      context: .
+      target: builder
+    container_name: finai-db-migration
+    command: sh -c "npx prisma db push && npx prisma db seed"
+    environment:
+      DATABASE_URL: postgresql://finai:finaisecretpassword@database:5432/finai?schema=public
+    depends_on:
+      database:
+        condition: service_healthy
+    restart: "no"
+    networks:
+      - finai_network
+
+  # ----------------------------------------------------------------------------
+  # 3. Back-End Instance 1 (Slide 19: Minimal 2 Instance Container Back-End)
+  # ----------------------------------------------------------------------------
+  app-1:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: finai-backend-1
+    restart: unless-stopped
+    ports:
+      - "3001:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      INSTANCE_ID: "backend-instance-1"
+      DATABASE_URL: postgresql://finai:finaisecretpassword@database:5432/finai?schema=public
+      AUTH_SECRET: ${AUTH_SECRET:-finai-super-secret-auth-key-at-least-32-chars-long}
+      GROQ_API_KEY: ${GROQ_API_KEY}
+    depends_on:
+      db-migration:
+        condition: service_completed_successfully
+    networks:
+      - finai_network
+
+  # ----------------------------------------------------------------------------
+  # 4. Back-End Instance 2 (Slide 19: Replikasi Load Balancing)
+  # ----------------------------------------------------------------------------
+  app-2:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: finai-backend-2
+    restart: unless-stopped
+    ports:
+      - "3002:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      INSTANCE_ID: "backend-instance-2"
+      DATABASE_URL: postgresql://finai:finaisecretpassword@database:5432/finai?schema=public
+      AUTH_SECRET: ${AUTH_SECRET:-finai-super-secret-auth-key-at-least-32-chars-long}
+      GROQ_API_KEY: ${GROQ_API_KEY}
+    depends_on:
+      db-migration:
+        condition: service_completed_successfully
+    networks:
+      - finai_network
+
+  # ----------------------------------------------------------------------------
+  # 5. Load Balancer & Reverse Proxy (Slide 15 & 19: Nginx Round-Robin)
+  # ----------------------------------------------------------------------------
+  load-balancer:
+    image: nginx:alpine
+    container_name: finai-load-balancer
+    restart: always
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - app-1
+      - app-2
+    networks:
+      - finai_network
+
+# ------------------------------------------------------------------------------
+# Volumes & Networks
+# ------------------------------------------------------------------------------
+volumes:
+  finai_postgres_data:
+    driver: local
+
+networks:
+  finai_network:
+    driver: bridge
