@@ -74,6 +74,11 @@ export const GrokStructuredResponseSchema = z.discriminatedUnion('type', [
         newGoalHref: z.string().optional(),
         newGoalLabel: z.string().optional(),
         existingGoalName: z.string().optional(),
+        draft: z.object({
+          title: z.string(),
+          details: z.array(z.object({ label: z.string(), value: z.string() })),
+          missing: z.string(),
+        }).optional(),
       })
       .optional()
       .default({}),

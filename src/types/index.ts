@@ -11,6 +11,12 @@ export type TransactionCategory =
   | 'social'
   | 'debt'
   | 'electronics'
+  | 'travel'
+  | 'pets'
+  | 'family'
+  | 'insurance'
+  | 'personal_care'
+  | 'sports'
   | 'salary'
   | 'freelance'
   | 'bonus'
@@ -212,6 +218,7 @@ export interface AIMessage {
   sender: 'user' | 'assistant';
   content: string;
   timestamp: string;
+  superseded?: boolean;
   action?: AIFinancialAction;
   insight?: AIInsightData;
   error?: boolean;
@@ -228,6 +235,13 @@ export interface AIMessage {
     percentage: number;
     status?: string;
     period?: string;
+  };
+  budgetDraft?: {
+    category: string;
+    limitAmount: number;
+    month: number;
+    year: number;
+    durationMonths?: number;
   };
   goalCard?: {
     name: string;
@@ -260,6 +274,11 @@ export interface AIMessage {
     newGoalHref?: string;
     newGoalLabel?: string;
     existingGoalName?: string;
+    draft?: {
+      title: string;
+      details: { label: string; value: string }[];
+      missing: string;
+    };
   };
   financialPlanCard?: {
     targetName: string;

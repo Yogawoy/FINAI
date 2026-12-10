@@ -26,6 +26,9 @@ import {
   GraduationCap,
   Landmark,
   Store,
+  PawPrint,
+  Dumbbell,
+  Scissors,
 } from 'lucide-react';
 import { normalizeGoalCategory, normalizeTransactionCategory } from '@/lib/categories';
 
@@ -62,6 +65,18 @@ export function renderTransactionCategoryIcon(
       return <CreditCard {...props} />;
     case 'electronics':
       return <Smartphone {...props} />;
+    case 'travel':
+      return <Plane {...props} />;
+    case 'pets':
+      return <PawPrint {...props} />;
+    case 'family':
+      return <Users {...props} />;
+    case 'insurance':
+      return <ShieldCheck {...props} />;
+    case 'personal_care':
+      return <Scissors {...props} />;
+    case 'sports':
+      return <Dumbbell {...props} />;
     case 'salary':
       return <Building {...props} />;
     case 'freelance':

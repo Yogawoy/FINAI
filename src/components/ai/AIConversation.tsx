@@ -16,6 +16,7 @@ interface AIConversationProps {
   onSelectAction: (prompt: string) => void;
   onRetry?: () => void;
   onPlanSaved?: (goalId: string) => void;
+  onBudgetSaved?: () => void;
   wallets?: { id: string; name: string }[];
 }
 
@@ -28,6 +29,7 @@ export default function AIConversation({
   onSelectAction,
   onRetry,
   onPlanSaved,
+  onBudgetSaved,
   wallets = [],
 }: AIConversationProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -43,6 +45,7 @@ export default function AIConversation({
   return (
     <div className="space-y-6 pb-4">
       {messages.map((msg) => {
+        if (msg.superseded) return null;
         if (msg.sender === 'user') {
           return (
             <UserMessage
@@ -63,6 +66,7 @@ export default function AIConversation({
             onCancelAction={onCancelAction}
             onRetry={onRetry}
             onPlanSaved={onPlanSaved}
+            onBudgetSaved={onBudgetSaved}
             wallets={wallets}
           />
         );

@@ -204,6 +204,42 @@ export const TRANSACTION_CATEGORIES: TransactionCategoryMeta[] = [
     aliases: ['electronics', 'elektronik', 'elektronik & gadget', 'gadget', 'smartphone', 'handphone', 'laptop', 'aksesoris'],
   },
   {
+    id: 'travel', label: 'Liburan & Perjalanan', shortLabel: 'Liburan', appliesTo: 'expense', color: '#38BDF8',
+    badgeTheme: { bg: 'bg-[#E0F2FE]', text: 'text-[#0369A1]', border: 'border-[#BAE6FD]' },
+    rowTheme: { bg: 'bg-gradient-to-tr from-[#E0F2FE] to-[#BAE6FD]', text: 'text-[#0369A1]', border: 'border-[#BAE6FD]', rowHover: 'hover:bg-[#F0F9FF]/60' },
+    aliases: ['travel', 'liburan', 'wisata', 'perjalanan', 'hotel', 'tiket pesawat'],
+  },
+  {
+    id: 'pets', label: 'Hewan Peliharaan', shortLabel: 'Hewan', appliesTo: 'expense', color: '#A78BFA',
+    badgeTheme: { bg: 'bg-[#F3E8FF]', text: 'text-[#7E22CE]', border: 'border-[#E9D5FF]' },
+    rowTheme: { bg: 'bg-gradient-to-tr from-[#F3E8FF] to-[#E9D5FF]', text: 'text-[#7E22CE]', border: 'border-[#E9D5FF]', rowHover: 'hover:bg-[#FAF5FF]/60' },
+    aliases: ['pets', 'hewan peliharaan', 'hewan', 'kucing', 'anjing', 'dokter hewan'],
+  },
+  {
+    id: 'family', label: 'Anak & Keluarga', shortLabel: 'Keluarga', appliesTo: 'expense', color: '#FB7185',
+    badgeTheme: { bg: 'bg-[#FFE4E6]', text: 'text-[#BE123C]', border: 'border-[#FECDD3]' },
+    rowTheme: { bg: 'bg-gradient-to-tr from-[#FFE4E6] to-[#FECDD3]', text: 'text-[#BE123C]', border: 'border-[#FECDD3]', rowHover: 'hover:bg-[#FFF1F2]/60' },
+    aliases: ['family', 'keluarga', 'anak', 'bayi', 'popok', 'daycare'],
+  },
+  {
+    id: 'insurance', label: 'Asuransi', shortLabel: 'Asuransi', appliesTo: 'expense', color: '#14B8A6',
+    badgeTheme: { bg: 'bg-[#CCFBF1]', text: 'text-[#0F766E]', border: 'border-[#99F6E4]' },
+    rowTheme: { bg: 'bg-gradient-to-tr from-[#CCFBF1] to-[#99F6E4]', text: 'text-[#0F766E]', border: 'border-[#99F6E4]', rowHover: 'hover:bg-[#F0FDFA]/60' },
+    aliases: ['insurance', 'asuransi', 'premi', 'bpjs'],
+  },
+  {
+    id: 'personal_care', label: 'Perawatan Diri', shortLabel: 'Perawatan', appliesTo: 'expense', color: '#F472B6',
+    badgeTheme: { bg: 'bg-[#FCE7F3]', text: 'text-[#BE185D]', border: 'border-[#FBCFE8]' },
+    rowTheme: { bg: 'bg-gradient-to-tr from-[#FCE7F3] to-[#FBCFE8]', text: 'text-[#BE185D]', border: 'border-[#FBCFE8]', rowHover: 'hover:bg-[#FDF2F8]/60' },
+    aliases: ['personal_care', 'perawatan diri', 'salon', 'kosmetik', 'makeup', 'parfum'],
+  },
+  {
+    id: 'sports', label: 'Olahraga', shortLabel: 'Olahraga', appliesTo: 'expense', color: '#84CC16',
+    badgeTheme: { bg: 'bg-[#ECFCCB]', text: 'text-[#4D7C0F]', border: 'border-[#D9F99D]' },
+    rowTheme: { bg: 'bg-gradient-to-tr from-[#ECFCCB] to-[#D9F99D]', text: 'text-[#4D7C0F]', border: 'border-[#D9F99D]', rowHover: 'hover:bg-[#F7FEE7]/60' },
+    aliases: ['sports', 'olahraga', 'fitness', 'futsal', 'badminton', 'renang'],
+  },
+  {
     id: 'salary',
     label: 'Gaji & Pendapatan',
     shortLabel: 'Gaji',

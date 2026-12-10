@@ -6,6 +6,7 @@ import AIFinancialActionCard from './AIFinancialActionCard';
 import AIInsightCard from './AIInsightCard';
 import AIError from './AIError';
 import BudgetCard from './cards/BudgetCard';
+import BudgetDraftCard from './cards/BudgetDraftCard';
 import GoalCard from './cards/GoalCard';
 import WalletSummaryCard from './cards/WalletCard';
 import SummaryCard from './cards/SummaryCard';
@@ -22,6 +23,7 @@ interface AIResponseRendererProps {
   onCancelAction: (actionId: string) => void;
   onRetry?: () => void;
   onPlanSaved?: (goalId: string) => void;
+  onBudgetSaved?: () => void;
   wallets?: { id: string; name: string }[];
 }
 
@@ -66,6 +68,7 @@ export default function AIResponseRenderer({
   onCancelAction,
   onRetry,
   onPlanSaved,
+  onBudgetSaved,
   wallets = [],
 }: AIResponseRendererProps) {
   const parsedBreakdown = !message.spendingBreakdownCard && message.content ? parseBreakdownFromText(message.content) : null;
@@ -76,6 +79,7 @@ export default function AIResponseRenderer({
     !message.action &&
     !message.insight &&
     !message.budgetCard &&
+    !message.budgetDraft &&
     !message.goalCard &&
     !message.walletCard &&
     !message.summaryCard &&
@@ -99,12 +103,7 @@ export default function AIResponseRenderer({
 
       {/* Plain text as card */}
       {isPlainText && (
-        <div className="p-4 sm:p-5 rounded-2xl bg-white border border-[#E8EAF2] shadow-[0_6px_24px_rgba(36,38,54,0.04)] space-y-3 max-w-md">
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full bg-[#EDEAFC] text-[#5F5ED4] text-[10px] font-bold uppercase tracking-wider">
-              Jawaban FinAI
-            </span>
-          </div>
+        <div className="p-4 sm:p-5 rounded-2xl bg-white border border-[#E8EAF2] shadow-[0_6px_24px_rgba(36,38,54,0.04)] max-w-md">
           <p className="text-xs sm:text-sm leading-relaxed text-[#242636] whitespace-pre-line">
             {message.content}
           </p>
@@ -119,6 +118,7 @@ export default function AIResponseRenderer({
           newGoalHref={(message as any).clarification.newGoalHref}
           newGoalLabel={(message as any).clarification.newGoalLabel}
           existingGoalName={(message as any).clarification.existingGoalName}
+          draft={(message as any).clarification.draft}
         />
       )}
 
@@ -198,6 +198,7 @@ export default function AIResponseRenderer({
           period={message.budgetCard.period}
         />
       )}
+      {message.budgetDraft && <BudgetDraftCard {...message.budgetDraft} onSaved={onBudgetSaved} />}
 
       {/* Goal Card */}
       {message.goalCard && (

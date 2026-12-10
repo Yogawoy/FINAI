@@ -28,6 +28,97 @@ function safeNum(value: unknown): number {
   return Number.isFinite(num) ? num : 0;
 }
 
+function collectGoalDetails(message: string, history: { role: 'user' | 'assistant'; content: string }[]) {
+  const lastAssistant = [...history].reverse().find((item) => item.role === 'assistant')?.content ?? '';
+  const continuing = /(?:nama target tabungan|nominal target|berapa lama (?:kamu )?ingin menabung)/i.test(lastAssistant);
+  const goalRequest = /(?:buat|bikin|membuat|rencana|merencanakan|mau|ingin).{0,45}(?:tabungan|target|nabung|menabung|beli)/i.test(message)
+    || /(?:tabungan|target|nabung|menabung|beli).{0,45}(?:baru|untuk|dalam)/i.test(message);
+  if (!goalRequest && !continuing) return null;
+
+  const userMessages = continuing
+    ? [...history.filter((item) => item.role === 'user').slice(-3).map((item) => item.content), message]
+    : [message];
+  const combined = userMessages.join(' ');
+  const namePromptIndex = history.findLastIndex((item) => item.role === 'assistant' && /nama target tabungan/i.test(item.content));
+  const savedName = namePromptIndex >= 0 ? history.slice(namePromptIndex + 1).find((item) => item.role === 'user')?.content ?? '' : '';
+  const nameAnswer = /nama target tabungan/i.test(lastAssistant) ? message.trim() : savedName;
+  const named = combined.match(/(?:beli|untuk|target(?: tabungan)?(?: baru)?|tabungan(?: baru)?)\s+(.+?)(?=\s+(?:rp\s*\d|\d[\d.,]*\s*(?:juta|jt|ribu|rb|bulan|tahun|minggu))|[.,!?]|$)/i);
+  const targetName = (nameAnswer || named?.[1] || '')
+    .replace(/^(?:tabungan|target|baru|untuk)\s+/i, '')
+    .replace(/\s+(?:dalam|selama)\s*$/i, '')
+    .trim();
+  const hasName = targetName.length > 1 && !/^(?:tabungan|target|baru|menabung|nabung|apa saja)$/i.test(targetName);
+  const amountMatch = combined.match(/(?:rp\s*\d[\d.,]*|\d[\d.,]*\s*(?:juta|jt|ribu|rb|k)\b|\d[\d.,]*\b(?=\s*$))/i);
+  const amountText = amountMatch?.[0] ?? '';
+  const amountValue = amountText.match(/\d[\d.,]*/)?.[0];
+  const amount = amountValue
+    ? Number(amountValue.replace(/[.,]/g, '')) * (/(?:juta|jt)/i.test(amountText) ? 1_000_000 : /(?:ribu|rb|k)/i.test(amountText) ? 1_000 : 1)
+    : 0;
+  const duration = combined.match(/\b\d+\s*(?:bulan|tahun|minggu)\b/i);
+
+  const draftTitle = hasName ? `Target ${targetName}` : 'Target tabungan baru';
+  const draftDetails = [
+    ...(amount > 0 ? [{ label: 'Nominal', value: `Rp ${amount.toLocaleString('id-ID')}` }] : []),
+  ];
+  if (!hasName) return { clarification: createClarification('Apa nama target tabungan?', null, { title: draftTitle, details: draftDetails, missing: 'Nama target' }), planningMessage: combined, targetName, amount };
+  if (amount <= 0) return { clarification: createClarification('Berapa nominal target tabungan?', null, { title: draftTitle, details: draftDetails, missing: 'Nominal target' }), planningMessage: combined, targetName, amount };
+  if (!duration) return { clarification: createClarification('Berapa lama ingin menabung?', null, { title: draftTitle, details: draftDetails, missing: 'Durasi' }), planningMessage: combined, targetName, amount };
+  return { clarification: null, planningMessage: combined, targetName, amount };
+}
+
+function collectBudgetDetails(message: string, history: { role: 'user' | 'assistant'; content: string }[]) {
+  const lastAssistant = [...history].reverse().find((item) => item.role === 'assistant')?.content ?? '';
+  const continuing = /(?:kategori anggaran|batas anggaran|periode anggaran|untuk bulan apa)/i.test(lastAssistant);
+  const requesting = /(?:buat|bikin|tambahkan|atur|pasang|membuat).{0,35}(?:anggaran|budget)|(?:anggaran|budget).{0,35}baru/i.test(message);
+  if (!requesting && !continuing) return null;
+
+  const combined = (continuing
+    ? [...history.filter((item) => item.role === 'user').slice(-3).map((item) => item.content), message]
+    : [message]).join(' ');
+  const category = EXPENSE_CATEGORIES.find((item) =>
+    [item.id, item.label, item.shortLabel, ...item.aliases, ...(item.id === 'food' ? ['makan'] : [])].some((alias) =>
+      new RegExp(`(^|[^a-z])${alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z]|$)`, 'i').test(combined)
+    )
+  );
+  const statedAmount = combined.match(/(?:rp\s*\d[\d.,]*|\d[\d.,]*\s*(?:juta|jt|ribu|rb|k)\b)/i)?.[0];
+  const amountText = statedAmount ?? (/batas anggaran/i.test(lastAssistant) && /^\s*\d[\d.,]*\s*$/.test(message) ? message.trim() : '');
+  const amountValue = amountText.match(/\d[\d.,]*/)?.[0];
+  const limitAmount = amountValue
+    ? Number(amountValue.replace(/[.,]/g, '')) * (/(?:juta|jt)/i.test(amountText) ? 1_000_000 : /(?:ribu|rb|k)/i.test(amountText) ? 1_000 : 1)
+    : 0;
+  const currentPeriod = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jakarta', year: 'numeric', month: 'numeric' })
+    .formatToParts(new Date());
+  const currentMonthNumber = Number(currentPeriod.find((part) => part.type === 'month')?.value);
+  const currentYear = Number(currentPeriod.find((part) => part.type === 'year')?.value);
+  const monthNames = ['januari', 'februari', 'maret', 'april', 'mei', 'juni', 'juli', 'agustus', 'september', 'oktober', 'november', 'desember'];
+  const namedMonth = monthNames.findIndex((name) => new RegExp(`\\b${name}\\b`, 'i').test(combined));
+  const nextMonth = /bulan depan/i.test(combined);
+  const currentMonth = /bulan ini/i.test(combined);
+  const durationMatch = combined.match(/\b(\d+)\s*(bulan|tahun)\b/i);
+  const durationMonths = durationMatch
+    ? Number(durationMatch[1]) * (durationMatch[2].toLowerCase() === 'tahun' ? 12 : 1)
+    : 1;
+  const hasDuration = Boolean(durationMatch);
+  const month = namedMonth >= 0 ? namedMonth + 1 : nextMonth ? currentMonthNumber % 12 + 1 : currentMonth || hasDuration ? currentMonthNumber : 0;
+  const explicitYear = combined.match(/\b20\d{2}\b/);
+  const year = explicitYear
+    ? Number(explicitYear[0])
+    : nextMonth && currentMonthNumber === 12 || namedMonth >= 0 && namedMonth + 1 < currentMonthNumber
+      ? currentYear + 1
+      : currentYear;
+
+  const draftTitle = category ? `Anggaran ${category.shortLabel}` : 'Anggaran baru';
+  const draftDetails = [
+    ...(limitAmount > 0 ? [{ label: 'Batas', value: `Rp ${limitAmount.toLocaleString('id-ID')}` }] : []),
+    ...(month && hasDuration ? [{ label: 'Periode', value: `${durationMonths} bulan` }] : []),
+  ];
+  if (!category) return { clarification: createClarification('Kategori anggaran apa?', null, { title: draftTitle, details: draftDetails, missing: 'Kategori' }) };
+  if (limitAmount <= 0) return { clarification: createClarification('Berapa batas anggaran?', null, { title: draftTitle, details: draftDetails, missing: 'Batas anggaran' }) };
+  if (!month) return { clarification: createClarification('Untuk bulan apa?', null, { title: draftTitle, details: draftDetails, missing: 'Periode' }) };
+  if (durationMonths < 1 || durationMonths > 60) return { clarification: createClarification('Durasi anggaran maksimal 60 bulan.', null, { title: draftTitle, details: draftDetails, missing: 'Periode' }) };
+  return { clarification: null, category: category.id, limitAmount, month, year, durationMonths };
+}
+
 function extractPlanningIntent(message: string, context: GrokUserContext): {
   shouldPlan: boolean;
   targetName: string;
@@ -142,18 +233,23 @@ function createFinancialPlanResponse(plan: {
   };
 }
 
-function createClarification(message: string, relatedGoal?: PlanningGoalInput | null): GrokStructuredResponse {
+function createClarification(
+  message: string,
+  relatedGoal?: PlanningGoalInput | null,
+  draft?: { title: string; details: { label: string; value: string }[]; missing: string }
+): GrokStructuredResponse {
   return {
     type: 'clarification',
     message,
-    data: relatedGoal?.id
-      ? {
+    data: {
+      ...(relatedGoal?.id ? {
           relatedGoalId: relatedGoal.id,
           newGoalHref: '/app/goals?new=true',
           newGoalLabel: 'Buat target baru',
           existingGoalName: relatedGoal.name,
-        }
-      : {},
+        } : {}),
+      ...(draft ? { draft } : {}),
+    },
   };
 }
 
@@ -223,6 +319,55 @@ export async function POST(request: NextRequest) {
 
   const { message, history } = parsed.data;
 
+  const lastAssistant = [...history].reverse().find((item) => item.role === 'assistant')?.content ?? '';
+  if (/^(?:(?:ngg?ak|gak|ga|tidak|enggak)\s+jadi|batal|cancel)\b/i.test(message.trim())
+    && /(?:kategori anggaran|batas anggaran|periode anggaran|nama target tabungan|nominal target|berapa lama)/i.test(lastAssistant)) {
+    return apiSuccess({ response: { type: 'text', message: 'Dibatalkan.' } });
+  }
+
+  const budgetDetails = collectBudgetDetails(message, history);
+  if (budgetDetails?.clarification) {
+    return apiSuccess({ response: budgetDetails.clarification });
+  }
+  if (budgetDetails && budgetDetails.category && budgetDetails.limitAmount && budgetDetails.month && budgetDetails.year) {
+    const periods = Array.from({ length: budgetDetails.durationMonths }, (_, index) => {
+      const date = new Date(budgetDetails.year, budgetDetails.month - 1 + index, 1);
+      return { month: date.getMonth() + 1, year: date.getFullYear() };
+    });
+    const existingBudget = await prisma.budget.findFirst({
+      where: {
+        userId: session.userId,
+        category: budgetDetails.category,
+        OR: periods,
+      },
+      select: { limitAmount: true, month: true, year: true },
+    });
+    if (existingBudget) {
+      const period = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' })
+        .format(new Date(existingBudget.year, existingBudget.month - 1, 1));
+      return apiSuccess({ response: createClarification(
+        `Anggaran ${getTransactionCategoryLabel(budgetDetails.category)} untuk ${period} sudah ada dengan batas Rp ${Number(existingBudget.limitAmount).toLocaleString('id-ID')}. Sebut periode anggaran lain jika ingin membuat yang baru.`
+      ) });
+    }
+    return apiSuccess({ response: {
+      type: 'budget_draft',
+      message: 'Tinjau anggaran sebelum disimpan.',
+      data: {
+        category: budgetDetails.category,
+        limitAmount: budgetDetails.limitAmount,
+        month: budgetDetails.month,
+        year: budgetDetails.year,
+        durationMonths: budgetDetails.durationMonths,
+      },
+    } });
+  }
+
+  const goalDetails = collectGoalDetails(message, history);
+  if (goalDetails?.clarification) {
+    return apiSuccess({ response: goalDetails.clarification });
+  }
+  const planningMessage = goalDetails?.planningMessage ?? message;
+
   let context: GrokUserContext;
   try {
     context = await buildFinancialContext(session.userId);
@@ -240,8 +385,37 @@ export async function POST(request: NextRequest) {
     };
   }
 
+  if (goalDetails && !goalDetails.clarification) {
+    const existingGoal = context.goals?.find((goal) => goal.name.toLowerCase() === goalDetails.targetName.toLowerCase());
+    if (existingGoal) {
+      return apiSuccess({ response: createClarification(`Kamu sudah punya target "${existingGoal.name}". Mau tambah setoran ke target itu, atau buat target baru?`, {
+        id: existingGoal.id,
+        name: existingGoal.name,
+        targetAmount: safeNum(existingGoal.targetAmount),
+        currentAmount: safeNum(existingGoal.currentAmount),
+        deadline: existingGoal.deadline ?? null,
+      }) });
+    }
+    const durationMatch = goalDetails.planningMessage.match(/(\d+)\s*(bulan|tahun|minggu)/i)!;
+    const durationMonths = durationMatch[2].toLowerCase() === 'tahun'
+      ? Number(durationMatch[1]) * 12
+      : durationMatch[2].toLowerCase() === 'minggu'
+        ? Math.max(1, Math.ceil(Number(durationMatch[1]) / 4))
+        : Number(durationMatch[1]);
+    const plan = calculateFinancialPlan({
+      targetName: goalDetails.targetName,
+      targetAmount: goalDetails.amount,
+      currentAmount: 0,
+      durationMonths,
+      deadline: null,
+      monthlyIncome: safeNum(context.monthlyIncome),
+      monthlyExpense: safeNum(context.monthlyExpense),
+    });
+    return apiSuccess({ response: createFinancialPlanResponse(plan) });
+  }
+
   try {
-    const grokResponse = await callGrok({ message, history, context });
+    const grokResponse = await callGrok({ message: planningMessage, history, context });
 
     const normalized = normalizeGrokResponse(grokResponse);
     let structured: GrokStructuredResponse = normalized;
@@ -251,7 +425,7 @@ export async function POST(request: NextRequest) {
       const goalName = typeof payload.goalName === 'string' ? payload.goalName.trim() : '';
       const matchedGoal = (context.goals || []).find((g) => g.name.toLowerCase() === goalName.toLowerCase() || (goalName && g.name.toLowerCase().includes(goalName.toLowerCase())));
       if (!matchedGoal) {
-        const planningDetected = extractPlanningIntent(message, context);
+        const planningDetected = extractPlanningIntent(planningMessage, context);
         if (planningDetected && planningDetected.shouldPlan) {
           const relatedGoal = planningDetected.relatedGoal ?? null;
           const monthlyIncome = safeNum(context.monthlyIncome);
@@ -291,7 +465,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const planningDetected = extractPlanningIntent(message, context);
+    const planningDetected = extractPlanningIntent(planningMessage, context);
 
     if (structured.type !== 'financial_plan' && planningDetected && planningDetected.shouldPlan) {
       const { clarification, plan } = buildFallbackPlan(

@@ -238,7 +238,7 @@ export default function AIAssistantPage() {
       try {
         const data = await apiClient.post<{
           response: {
-            type: 'text' | 'financial_action' | 'clarification' | 'error' | 'budget' | 'goal' | 'wallet' | 'summary' | 'insight' | 'spending_breakdown';
+            type: 'text' | 'financial_action' | 'clarification' | 'error' | 'budget' | 'budget_draft' | 'goal' | 'wallet' | 'summary' | 'insight' | 'spending_breakdown' | 'financial_plan';
             message?: string;
             action?: string;
             payload?: GroqPayload;
@@ -251,6 +251,10 @@ export default function AIAssistantPage() {
         });
 
         const grok = data.response;
+
+        if ((grok.type === 'clarification' && grok.data?.draft) || grok.type === 'budget_draft' || grok.type === 'financial_plan' || grok.message === 'Dibatalkan.') {
+          setMessages((prev) => prev.map((item) => item.clarification?.draft ? { ...item, superseded: true } : item));
+        }
 
         // Safeguard: prevent raw JSON from being shown as a text message
         if (
@@ -472,6 +476,7 @@ export default function AIAssistantPage() {
               newGoalHref: typeof clarificationData.newGoalHref === 'string' ? clarificationData.newGoalHref : undefined,
               newGoalLabel: typeof clarificationData.newGoalLabel === 'string' ? clarificationData.newGoalLabel : undefined,
               existingGoalName: typeof clarificationData.existingGoalName === 'string' ? clarificationData.existingGoalName : undefined,
+              draft: clarificationData.draft,
             },
           };
           setMessages((prev) => [...prev, msg]);
@@ -508,6 +513,24 @@ export default function AIAssistantPage() {
             },
           };
           setMessages((prev) => [...prev, msg]);
+          return;
+        }
+
+        if (grok.type === 'budget_draft' && grok.data) {
+          const draft = grok.data;
+          setMessages((prev) => [...prev, {
+            id: `ai-${Date.now()}`,
+            sender: 'assistant',
+            content: '',
+            timestamp: timeStr,
+            budgetDraft: {
+              category: String(draft.category),
+              limitAmount: Number(draft.limitAmount),
+              month: Number(draft.month),
+              year: Number(draft.year),
+              durationMonths: Number(draft.durationMonths) || 1,
+            },
+          }]);
           return;
         }
 
@@ -896,6 +919,10 @@ export default function AIAssistantPage() {
             emitRefresh('goal');
             emitRefresh('goal_contribution');
             emitRefresh('wallet');
+          }}
+          onBudgetSaved={() => {
+            fetchContextData();
+            emitRefresh('budget');
           }}
         />
       </div>

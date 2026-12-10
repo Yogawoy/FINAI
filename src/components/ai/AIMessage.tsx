@@ -13,6 +13,7 @@ interface AIMessageProps {
   onCancelAction: (actionId: string) => void;
   onRetry?: () => void;
   onPlanSaved?: (goalId: string) => void;
+  onBudgetSaved?: () => void;
   wallets?: { id: string; name: string }[];
 }
 
@@ -23,6 +24,7 @@ export default function AIMessage({
   onCancelAction,
   onRetry,
   onPlanSaved,
+  onBudgetSaved,
   wallets = [],
 }: AIMessageProps) {
   return (
@@ -46,6 +48,7 @@ export default function AIMessage({
           onCancelAction={onCancelAction}
           onRetry={onRetry}
           onPlanSaved={onPlanSaved}
+          onBudgetSaved={onBudgetSaved}
         />
 
         {/* Timestamp */}

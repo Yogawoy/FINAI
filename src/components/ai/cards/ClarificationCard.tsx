@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { HelpCircle, MessageCircle, Plus, ArrowRight } from 'lucide-react';
+import { Plus, ArrowRight } from 'lucide-react';
 
 interface ClarificationCardProps {
   message: string;
@@ -10,7 +10,7 @@ interface ClarificationCardProps {
   newGoalLabel?: string;
   existingGoalName?: string;
   confirmAction?: () => void;
-  freeReplyHint?: string;
+  draft?: { title: string; details: { label: string; value: string }[]; missing: string };
 }
 
 export default function ClarificationCard({
@@ -20,23 +20,50 @@ export default function ClarificationCard({
   newGoalLabel,
   existingGoalName,
   confirmAction,
-  freeReplyHint,
+  draft,
 }: ClarificationCardProps) {
-  return (
-    <div className="p-4 sm:p-5 rounded-2xl bg-white border border-[#E8EAF2] shadow-[0_6px_24px_rgba(36,38,54,0.04)] space-y-3 max-w-md">
-      <div className="flex items-center gap-2">
-        <span className="px-2.5 py-0.5 rounded-full bg-[#EDEAFC] text-[#5F5ED4] text-[10px] font-bold uppercase tracking-wider">
-          Perlu Informasi
-        </span>
-        <HelpCircle size={14} className="text-[#757A95]" />
-      </div>
+  const visibleDetails = draft?.details.filter((detail) => !draft.title.endsWith(detail.value)) ?? [];
+  const examples: Record<string, string> = {
+    Kategori: 'Contoh: makanan, transportasi, belanja',
+    'Batas anggaran': 'Contoh: Rp 500.000',
+    Batas: 'Contoh: Rp 500.000',
+    Periode: 'Contoh: bulan ini, Januari 2027, atau 5 bulan',
+    'Nama target': 'Contoh: laptop atau liburan',
+    'Nominal target': 'Contoh: Rp 10 juta',
+    Durasi: 'Contoh: 6 bulan',
+  };
+  const completedCount = draft ? visibleDetails.length + (draft.title.endsWith('baru') ? 0 : 1) : 0;
 
-      <p className="text-xs sm:text-sm leading-relaxed text-[#242636] whitespace-pre-line">
-        {message}
-      </p>
+  return (
+    <div className="w-full max-w-md rounded-[20px] border border-[#E8EAF2] bg-white px-5 py-5 sm:px-6 sm:py-6">
+      {draft ? (
+        <div>
+          <div className="flex items-baseline justify-between gap-4">
+            <p className="text-sm font-medium text-[#757A95]">{draft.title}</p>
+            <span className="shrink-0 text-xs tabular-nums text-[#757A95]">{completedCount}/3 terisi</span>
+          </div>
+          <div className="mt-3 flex items-baseline justify-between gap-4">
+            <h4 className="text-[19px] font-bold leading-tight text-[#242636]">{draft.missing}</h4>
+            <span className="shrink-0 text-xs font-semibold text-[#5F5ED4]">Belum diisi</span>
+          </div>
+          {examples[draft.missing] && <p className="mt-1 text-xs text-[#757A95]">{examples[draft.missing]}</p>}
+          {visibleDetails.length > 0 && (
+            <div className="mt-5 space-y-2 border-t border-[#E8EAF2] pt-4 text-sm">
+              {visibleDetails.map((detail) => (
+                <div key={detail.label} className="flex items-baseline justify-between gap-4">
+                  <span className="text-[#757A95]">{detail.label}</span>
+                  <span className="text-right font-semibold tabular-nums text-[#242636]">{detail.value}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        <p className="text-sm leading-relaxed text-[#242636] whitespace-pre-line">{message}</p>
+      )}
 
       {relatedGoalId ? (
-        <div className="space-y-2">
+        <div className="mt-4 space-y-2">
           <div className="text-[11px] text-[#757A95]">
             {existingGoalName ? (
               <span className="font-semibold">{existingGoalName}</span>
@@ -67,10 +94,6 @@ export default function ClarificationCard({
         </div>
       ) : null}
 
-      <div className="text-[11px] text-[#757A95] flex items-center gap-1">
-        <MessageCircle size={13} />
-        {freeReplyHint || 'Jawab pesan ini dengan detail yang diminta agar saya bisa lanjut hitung rencana atau rencanakan aksinya.'}
-      </div>
     </div>
   );
 }
