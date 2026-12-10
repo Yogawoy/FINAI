@@ -79,6 +79,11 @@ export const GrokStructuredResponseSchema = z.discriminatedUnion('type', [
           details: z.array(z.object({ label: z.string(), value: z.string() })),
           missing: z.string(),
         }).optional(),
+        walletOptions: z.array(z.object({
+          id: z.string(),
+          name: z.string(),
+          type: z.string().optional(),
+        })).optional(),
       })
       .optional()
       .default({}),

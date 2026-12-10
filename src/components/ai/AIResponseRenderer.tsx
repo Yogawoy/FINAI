@@ -25,6 +25,7 @@ interface AIResponseRendererProps {
   onPlanSaved?: (goalId: string) => void;
   onBudgetSaved?: () => void;
   wallets?: { id: string; name: string }[];
+  onSelectWallet?: (walletName: string) => void;
 }
 
 function parseBreakdownFromText(text?: string) {
@@ -70,6 +71,7 @@ export default function AIResponseRenderer({
   onPlanSaved,
   onBudgetSaved,
   wallets = [],
+  onSelectWallet,
 }: AIResponseRendererProps) {
   const parsedBreakdown = !message.spendingBreakdownCard && message.content ? parseBreakdownFromText(message.content) : null;
 
@@ -119,6 +121,8 @@ export default function AIResponseRenderer({
           newGoalLabel={(message as any).clarification.newGoalLabel}
           existingGoalName={(message as any).clarification.existingGoalName}
           draft={(message as any).clarification.draft}
+          walletOptions={(message as any).clarification.walletOptions}
+          onSelectWallet={onSelectWallet}
         />
       )}
 

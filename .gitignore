@@ -19,6 +19,9 @@
 
 # production
 /build
+/.local-postgres/
+/.local-postgres.log
+/.local-tmp/
 
 # misc
 .DS_Store

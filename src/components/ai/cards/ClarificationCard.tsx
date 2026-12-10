@@ -11,6 +11,8 @@ interface ClarificationCardProps {
   existingGoalName?: string;
   confirmAction?: () => void;
   draft?: { title: string; details: { label: string; value: string }[]; missing: string };
+  walletOptions?: { id: string; name: string; type?: string }[];
+  onSelectWallet?: (walletName: string) => void;
 }
 
 export default function ClarificationCard({
@@ -21,6 +23,8 @@ export default function ClarificationCard({
   existingGoalName,
   confirmAction,
   draft,
+  walletOptions,
+  onSelectWallet,
 }: ClarificationCardProps) {
   const visibleDetails = draft?.details.filter((detail) => !draft.title.endsWith(detail.value)) ?? [];
   const examples: Record<string, string> = {
@@ -60,6 +64,21 @@ export default function ClarificationCard({
         </div>
       ) : (
         <p className="text-sm leading-relaxed text-[#242636] whitespace-pre-line">{message}</p>
+      )}
+
+      {walletOptions && walletOptions.length > 0 && onSelectWallet && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {walletOptions.map((wallet) => (
+            <button
+              key={wallet.id}
+              type="button"
+              onClick={() => onSelectWallet(wallet.name)}
+              className="rounded-xl border border-[#D9D6F7] bg-[#F5F4FF] px-3 py-2 text-sm font-semibold text-[#5F5ED4] transition-colors hover:bg-[#E4E2FB]"
+            >
+              {wallet.name}
+            </button>
+          ))}
+        </div>
       )}
 
       {relatedGoalId ? (

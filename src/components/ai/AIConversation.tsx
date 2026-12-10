@@ -14,6 +14,7 @@ interface AIConversationProps {
   onConfirmAction: (actionId: string) => void;
   onCancelAction: (actionId: string) => void;
   onSelectAction: (prompt: string) => void;
+  onSelectWallet?: (walletName: string) => void;
   onRetry?: () => void;
   onPlanSaved?: (goalId: string) => void;
   onBudgetSaved?: () => void;
@@ -27,6 +28,7 @@ export default function AIConversation({
   onConfirmAction,
   onCancelAction,
   onSelectAction,
+  onSelectWallet,
   onRetry,
   onPlanSaved,
   onBudgetSaved,
@@ -67,6 +69,7 @@ export default function AIConversation({
             onRetry={onRetry}
             onPlanSaved={onPlanSaved}
             onBudgetSaved={onBudgetSaved}
+            onSelectWallet={onSelectWallet}
             wallets={wallets}
           />
         );

@@ -274,6 +274,7 @@ export interface AIMessage {
     newGoalHref?: string;
     newGoalLabel?: string;
     existingGoalName?: string;
+    walletOptions?: { id: string; name: string; type?: string }[];
     draft?: {
       title: string;
       details: { label: string; value: string }[];

@@ -476,6 +476,7 @@ export default function AIAssistantPage() {
               newGoalHref: typeof clarificationData.newGoalHref === 'string' ? clarificationData.newGoalHref : undefined,
               newGoalLabel: typeof clarificationData.newGoalLabel === 'string' ? clarificationData.newGoalLabel : undefined,
               existingGoalName: typeof clarificationData.existingGoalName === 'string' ? clarificationData.existingGoalName : undefined,
+              walletOptions: Array.isArray(clarificationData.walletOptions) ? clarificationData.walletOptions : undefined,
               draft: clarificationData.draft,
             },
           };
@@ -913,6 +914,7 @@ export default function AIAssistantPage() {
           onConfirmAction={handleConfirmAction}
           onCancelAction={handleCancelAction}
           onSelectAction={handleSendMessage}
+          onSelectWallet={(walletName) => handleSendMessage(`Pakai dompet ${walletName}`)}
           onRetry={handleRetry}
           wallets={wallets}
           onPlanSaved={(goalId) => {

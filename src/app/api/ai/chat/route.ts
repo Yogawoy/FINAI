@@ -30,8 +30,8 @@ function safeNum(value: unknown): number {
 
 function collectGoalDetails(message: string, history: { role: 'user' | 'assistant'; content: string }[]) {
   const lastAssistant = [...history].reverse().find((item) => item.role === 'assistant')?.content ?? '';
-  const continuing = /(?:nama target tabungan|nominal target|berapa lama (?:kamu )?ingin menabung)/i.test(lastAssistant);
-  const goalRequest = /(?:buat|bikin|membuat|rencana|merencanakan|mau|ingin).{0,45}(?:tabungan|target|nabung|menabung|beli)/i.test(message)
+  const continuing = /(?:nama (?:target )?tabungan|nominal target|berapa lama (?:kamu )?ingin menabung)/i.test(lastAssistant);
+  const goalRequest = /(?:buat|bikin|membuat|rencana|merencanakan|mau|ingin).{0,45}(?:tabung|tabungan|target|nabung|menabung|beli)/i.test(message)
     || /(?:tabungan|target|nabung|menabung|beli).{0,45}(?:baru|untuk|dalam)/i.test(message);
   if (!goalRequest && !continuing) return null;
 
@@ -39,9 +39,9 @@ function collectGoalDetails(message: string, history: { role: 'user' | 'assistan
     ? [...history.filter((item) => item.role === 'user').slice(-3).map((item) => item.content), message]
     : [message];
   const combined = userMessages.join(' ');
-  const namePromptIndex = history.findLastIndex((item) => item.role === 'assistant' && /nama target tabungan/i.test(item.content));
+  const namePromptIndex = history.findLastIndex((item) => item.role === 'assistant' && /nama (?:target )?tabungan/i.test(item.content));
   const savedName = namePromptIndex >= 0 ? history.slice(namePromptIndex + 1).find((item) => item.role === 'user')?.content ?? '' : '';
-  const nameAnswer = /nama target tabungan/i.test(lastAssistant) ? message.trim() : savedName;
+  const nameAnswer = /nama (?:target )?tabungan/i.test(lastAssistant) ? message.trim() : savedName;
   const named = combined.match(/(?:beli|untuk|target(?: tabungan)?(?: baru)?|tabungan(?: baru)?)\s+(.+?)(?=\s+(?:rp\s*\d|\d[\d.,]*\s*(?:juta|jt|ribu|rb|bulan|tahun|minggu))|[.,!?]|$)/i);
   const targetName = (nameAnswer || named?.[1] || '')
     .replace(/^(?:tabungan|target|baru|untuk)\s+/i, '')
@@ -56,11 +56,11 @@ function collectGoalDetails(message: string, history: { role: 'user' | 'assistan
     : 0;
   const duration = combined.match(/\b\d+\s*(?:bulan|tahun|minggu)\b/i);
 
-  const draftTitle = hasName ? `Target ${targetName}` : 'Target tabungan baru';
+  const draftTitle = hasName ? `Tabungan ${targetName}` : 'Tabungan baru';
   const draftDetails = [
     ...(amount > 0 ? [{ label: 'Nominal', value: `Rp ${amount.toLocaleString('id-ID')}` }] : []),
   ];
-  if (!hasName) return { clarification: createClarification('Apa nama target tabungan?', null, { title: draftTitle, details: draftDetails, missing: 'Nama target' }), planningMessage: combined, targetName, amount };
+  if (!hasName) return { clarification: createClarification('Apa nama tabungan yang ingin dibuat?', null, { title: draftTitle, details: draftDetails, missing: 'Nama tabungan' }), planningMessage: combined, targetName, amount };
   if (amount <= 0) return { clarification: createClarification('Berapa nominal target tabungan?', null, { title: draftTitle, details: draftDetails, missing: 'Nominal target' }), planningMessage: combined, targetName, amount };
   if (!duration) return { clarification: createClarification('Berapa lama ingin menabung?', null, { title: draftTitle, details: draftDetails, missing: 'Durasi' }), planningMessage: combined, targetName, amount };
   return { clarification: null, planningMessage: combined, targetName, amount };
@@ -69,7 +69,7 @@ function collectGoalDetails(message: string, history: { role: 'user' | 'assistan
 function collectBudgetDetails(message: string, history: { role: 'user' | 'assistant'; content: string }[]) {
   const lastAssistant = [...history].reverse().find((item) => item.role === 'assistant')?.content ?? '';
   const continuing = /(?:kategori anggaran|batas anggaran|periode anggaran|untuk bulan apa)/i.test(lastAssistant);
-  const requesting = /(?:buat|bikin|tambahkan|atur|pasang|membuat).{0,35}(?:anggaran|budget)|(?:anggaran|budget).{0,35}baru/i.test(message);
+  const requesting = /(?:buat|bikin|tambahkan|atur|pasang|membuat|mau|ingin).{0,35}(?:anggaran|budget)|(?:anggaran|budget).{0,35}baru/i.test(message);
   if (!requesting && !continuing) return null;
 
   const combined = (continuing
@@ -117,6 +117,60 @@ function collectBudgetDetails(message: string, history: { role: 'user' | 'assist
   if (!month) return { clarification: createClarification('Untuk bulan apa?', null, { title: draftTitle, details: draftDetails, missing: 'Periode' }) };
   if (durationMonths < 1 || durationMonths > 60) return { clarification: createClarification('Durasi anggaran maksimal 60 bulan.', null, { title: draftTitle, details: draftDetails, missing: 'Periode' }) };
   return { clarification: null, category: category.id, limitAmount, month, year, durationMonths };
+}
+
+function collectWalletDetails(message: string, history: { role: 'user' | 'assistant'; content: string }[]) {
+  const lastAssistant = [...history].reverse().find((item) => item.role === 'assistant')?.content ?? '';
+  const continuing = /nama dompet|jenis dompet|tipe dompet/i.test(lastAssistant);
+  const requesting = /(?:buat|bikin|tambahkan|tambah|hubungkan|membuat|mau|ingin).{0,35}(?:dompet|wallet)|(?:dompet|wallet).{0,35}(?:baru|tambahkan|buat)/i.test(message);
+  if (!requesting && !continuing) return null;
+
+  const nameAnswer = /nama dompet/i.test(lastAssistant)
+    ? message.trim().replace(/^(?:kan|udah|sudah|itu|namanya)\s+/i, '')
+    : '';
+  const named = message.match(/(?:dompet|wallet)\s+(?:baru\s+)?(?:bernama|namanya)\s+(.+?)(?:[.!?]|$)/i)?.[1]?.trim() ?? '';
+  const inline = message.match(/(?:dompet|wallet)\s+baru\s+(.+?)(?:[.!?]|$)/i)?.[1]?.trim() ?? '';
+  const previousName = lastAssistant.match(/dompet\s+["“']([^"”']+)["”']\s+akan dibuat/i)?.[1]?.trim() ?? '';
+  const name = nameAnswer || named || (inline && !/^(?:aja|saja|dulu)$/i.test(inline) ? inline : '') || previousName;
+  if (!name || /^(?:dompet|wallet|baru|aja|saja)$/i.test(name)) {
+    return { clarification: createClarification('Apa nama dompet yang ingin dibuat?', null, {
+      title: 'Dompet baru',
+      details: [],
+      missing: 'Nama dompet',
+    }) };
+  }
+  return { clarification: createClarification(`Dompet "${name}" akan dibuat. Jenis dompetnya apa: bank, e-wallet, atau tunai?`, null, {
+    title: `Dompet ${name}`,
+    details: [{ label: 'Nama', value: name }],
+    missing: 'Jenis dompet',
+  }) };
+}
+
+function collectContributionDetails(message: string, goals: { id: string; name: string }[]) {
+  if (!/(?:setor|setorkan|menabung|nabung|tabung)/i.test(message) || !/(?:tabungan|target|goal)/i.test(message)) return null;
+  const amountMatch = message.match(/(?:rp\s*)?(\d+(?:[.,]\d+)?)\s*(juta|jt|ribu|rb|k)?\b/i);
+  if (!amountMatch) return null;
+  const raw = Number(amountMatch[1].replace(',', '.'));
+  const multiplier = /juta|jt/i.test(amountMatch[2] ?? '') ? 1_000_000 : /ribu|rb|k/i.test(amountMatch[2] ?? '') ? 1_000 : 1;
+  const amount = Math.round(raw * multiplier);
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+
+  const lowered = message.toLowerCase();
+  const goal = goals.find((item) => lowered.includes(item.name.toLowerCase()))
+    ?? goals.find((item) => item.name.toLowerCase().split(/\s+/).some((word) => word.length > 2 && lowered.includes(word)));
+  if (!goal) {
+    const targetText = message.replace(/(?:setor|setorkan|menabung|nabung|tabung|tabungan|target|rp|\d[\d.,]*|juta|jt|ribu|rb|k)/gi, ' ').replace(/\s+/g, ' ').trim();
+    return { clarification: createClarification(`Target tabungan${targetText ? ` "${targetText}"` : ''} belum ditemukan. Buat target itu dulu atau sebut nama target yang sudah ada.`) };
+  }
+  return { goal, amount };
+}
+
+function needsWalletSelection(message: string, wallets: { name: string }[]) {
+  const lower = message.toLowerCase();
+  if (/(?:cek|berapa|lihat|rincian|analisis|progress|status)\b/i.test(lower)) return false;
+  const moneyAction = /(?:beli|bayar|belanja|pengeluaran|keluar|habis|biaya|tagihan|gaji|terima|menerima|pemasukan|pendapatan|dapat|transfer|transaksi)\b/i.test(lower);
+  if (!moneyAction || /(?:tabung|nabung|menabung|target|setor tabungan)/i.test(lower)) return false;
+  return !wallets.some((wallet) => wallet.name.trim().length > 1 && lower.includes(wallet.name.toLowerCase()));
 }
 
 function extractPlanningIntent(message: string, context: GrokUserContext): {
@@ -236,7 +290,8 @@ function createFinancialPlanResponse(plan: {
 function createClarification(
   message: string,
   relatedGoal?: PlanningGoalInput | null,
-  draft?: { title: string; details: { label: string; value: string }[]; missing: string }
+  draft?: { title: string; details: { label: string; value: string }[]; missing: string },
+  walletOptions?: { id: string; name: string; type?: string }[]
 ): GrokStructuredResponse {
   return {
     type: 'clarification',
@@ -249,6 +304,7 @@ function createClarification(
           existingGoalName: relatedGoal.name,
         } : {}),
       ...(draft ? { draft } : {}),
+      ...(walletOptions?.length ? { walletOptions } : {}),
     },
   };
 }
@@ -321,8 +377,13 @@ export async function POST(request: NextRequest) {
 
   const lastAssistant = [...history].reverse().find((item) => item.role === 'assistant')?.content ?? '';
   if (/^(?:(?:ngg?ak|gak|ga|tidak|enggak)\s+jadi|batal|cancel)\b/i.test(message.trim())
-    && /(?:kategori anggaran|batas anggaran|periode anggaran|nama target tabungan|nominal target|berapa lama)/i.test(lastAssistant)) {
+    && /(?:kategori anggaran|batas anggaran|periode anggaran|nama target tabungan|nominal target|berapa lama|nama dompet|jenis dompet)/i.test(lastAssistant)) {
     return apiSuccess({ response: { type: 'text', message: 'Dibatalkan.' } });
+  }
+
+  const walletDetails = collectWalletDetails(message, history);
+  if (walletDetails?.clarification) {
+    return apiSuccess({ response: walletDetails.clarification });
   }
 
   const budgetDetails = collectBudgetDetails(message, history);
@@ -383,6 +444,40 @@ export async function POST(request: NextRequest) {
       categoryTotals: undefined,
       trend: undefined,
     };
+  }
+
+  if (needsWalletSelection(message, context.wallets ?? [])) {
+    const walletOptions = (context.wallets ?? []).map((wallet) => ({ id: wallet.id, name: wallet.name, type: wallet.type }));
+    const walletNames = walletOptions.map((wallet) => wallet.name).filter(Boolean);
+    const choices = walletNames.length > 0 ? ` Pilih salah satu: ${walletNames.join(', ')}.` : ' Buat dompet terlebih dahulu di halaman Dompet.';
+    return apiSuccess({ response: createClarification(`Transaksi ini mau dicatat menggunakan dompet mana?${choices}`, null, undefined, walletOptions) });
+  }
+
+  const contribution = collectContributionDetails(message, context.goals ?? []);
+  if (contribution?.clarification) {
+    return apiSuccess({ response: contribution.clarification });
+  }
+  if (contribution?.goal) {
+    return apiSuccess({ response: {
+      type: 'financial_action',
+      action: 'goal_contribution',
+      message: `Setoran Rp ${contribution.amount.toLocaleString('id-ID')} ke target "${contribution.goal.name}" siap dikonfirmasi.`,
+      payload: {
+        amount: String(contribution.amount),
+        description: `Setoran tabungan ${contribution.goal.name}`,
+        category: 'savings',
+        walletId: null,
+        walletName: null,
+        sourceWalletId: null,
+        sourceWalletName: null,
+        destinationWalletId: null,
+        destinationWalletName: null,
+        goalId: contribution.goal.id,
+        goalName: contribution.goal.name,
+        date: null,
+      },
+      requiresConfirmation: true,
+    } });
   }
 
   if (goalDetails && !goalDetails.clarification) {
@@ -532,6 +627,24 @@ export async function POST(request: NextRequest) {
           relatedGoal: related ?? undefined,
         });
         structured = createFinancialPlanResponse(plan, structured.message);
+      }
+    }
+
+    // Never guess a wallet for money in/out. The user must name one explicitly.
+    if (structured.type === 'financial_action' && structured.action === 'create_transaction') {
+      const lowerMessage = message.toLowerCase();
+      const namedWallet = (context.wallets || []).some((wallet) =>
+        wallet.name.trim().length > 1 && lowerMessage.includes(wallet.name.toLowerCase())
+      );
+      if (!namedWallet) {
+        structured = {
+          ...structured,
+          payload: {
+            ...structured.payload,
+            walletId: null,
+            walletName: null,
+          },
+        };
       }
     }
 
