@@ -45,12 +45,16 @@ interface ProviderConfig {
   model: string;
 }
 
+function readServerEnv(name: string): string {
+  return process.env[name]?.trim() ?? '';
+}
+
 function getProviderConfig(): ProviderConfig {
-  const groqKey = process.env.GROQ_API_KEY?.trim();
+  const groqKey = readServerEnv('GROQ_API_KEY');
   if (groqKey) {
     return { apiKey: groqKey, baseUrl: FINAI_GROK_BASE_URL, model: FINAI_GROK_MODEL };
   }
-  const xaiKey = process.env.XAI_API_KEY?.trim();
+  const xaiKey = readServerEnv('XAI_API_KEY');
   if (xaiKey) {
     return { apiKey: xaiKey, baseUrl: FINAI_XAI_BASE_URL, model: FINAI_XAI_MODEL };
   }
@@ -404,13 +408,13 @@ export async function callGrok(options: CallGrokOptions): Promise<GrokStructured
 }
 
 export function isGrokConfigured(): boolean {
-  const groqKey = process.env.GROQ_API_KEY?.trim();
-  const xaiKey = process.env.XAI_API_KEY?.trim();
+  const groqKey = readServerEnv('GROQ_API_KEY');
+  const xaiKey = readServerEnv('XAI_API_KEY');
   return Boolean((groqKey && groqKey.length > 0) || (xaiKey && xaiKey.length > 0));
 }
 
 export function getActiveProvider(): 'groq' | 'xai' | 'none' {
-  if (process.env.GROQ_API_KEY?.trim()) return 'groq';
-  if (process.env.XAI_API_KEY?.trim()) return 'xai';
+  if (readServerEnv('GROQ_API_KEY')) return 'groq';
+  if (readServerEnv('XAI_API_KEY')) return 'xai';
   return 'none';
 }
